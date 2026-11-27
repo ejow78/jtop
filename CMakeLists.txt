@@ -29,7 +29,7 @@ endif()
 
 if (WIN32)
   target_compile_definitions(jtop_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
-  target_link_libraries(jtop_core PUBLIC pdh iphlpapi psapi)
+  target_link_libraries(jtop_core PUBLIC pdh iphlpapi psapi dxgi)
 endif()
 
 add_executable(jtop

@@ -62,22 +62,20 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
   const auto& snap = state.system;
 
   // Header
-  auto status_badge = state.paused
-                          ? text(" PAUSED ") | bold | bgcolor(Color::Yellow) | color(Color::Black)
-                          : text(" LIVE ") | bold | bgcolor(Color::Green) | color(Color::Black);
-
-  auto header = hbox({
+  Elements header_items = {
       text(" jtop ") | bold | color(Color::Cyan),
-      text("v0.3.0 ") | dim,
-      status_badge,
-      filler(),
-      text(std::format("Cores: {}  ", snap.cpu_cores)),
-      text(std::format("Uptime: {}  ", core::format_uptime(snap.uptime_seconds))),
-      text(std::format("Refresh: {}ms ", state.interval_ms)) | dim,
-  });
+  };
+  if (state.paused) {
+    header_items.push_back(text(" PAUSED ") | bold | bgcolor(Color::Yellow) | color(Color::Black));
+  }
+  header_items.push_back(filler());
+  header_items.push_back(text(std::format("Cores: {}  ", snap.cpu_cores)));
+  header_items.push_back(text(std::format("Uptime: {} ", core::format_uptime(snap.uptime_seconds))));
 
-  // Left panel: CPU & Memory
-  auto cpu_ram_panel = vbox({
+  auto header = hbox(std::move(header_items));
+
+  // Left panel: CPU, Memory & GPU
+  Elements compute_lines = {
       text(" Compute & Memory ") | bold | color(Color::Cyan),
       separator(),
       render_meter_row("CPU", snap.cpu_percent, std::format("({} logical cores)", snap.cpu_cores)),
@@ -85,7 +83,15 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
           "RAM",
           snap.ram_percent,
           std::format("{} / {}", core::format_bytes(snap.ram_used_bytes), core::format_bytes(snap.ram_total_bytes))),
-  }) | border | flex;
+  };
+  if (snap.gpu_available) {
+    compute_lines.push_back(render_meter_row("GPU", snap.gpu_percent, "(" + snap.gpu_name + ")"));
+    compute_lines.push_back(render_meter_row(
+        "VRAM",
+        snap.vram_percent,
+        std::format("{} / {}", core::format_bytes(snap.vram_used_bytes), core::format_bytes(snap.vram_total_bytes))));
+  }
+  auto cpu_ram_panel = vbox(std::move(compute_lines)) | border | flex;
 
   // Right panel: Disk I/O & Network
   Elements disk_lines;
@@ -134,9 +140,11 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
 
   const bool show_filter_bar = state.filter_mode || !state.filter_query.empty();
   const int term_rows = Terminal::Size().dimy;
-  const int overhead_rows = 12 + static_cast<int>(snap.volumes.size()) + (show_filter_bar ? 2 : 0) +
+  const int top_rows = std::max(2 + (snap.gpu_available ? 2 : 0), 3 + static_cast<int>(snap.volumes.size()));
+  // header(1) + top_panel_chrome(4) + proc_panel_chrome(6) + footer(1) + safety(1) = 13
+  const int overhead_rows = 13 + top_rows + (show_filter_bar ? 2 : 0) +
                             (state.status_message.empty() ? 0 : 1);
-  const std::size_t visible_rows = static_cast<std::size_t>(std::max(5, term_rows - overhead_rows));
+  const std::size_t visible_rows = static_cast<std::size_t>(std::max(3, term_rows - overhead_rows));
 
   const std::size_t total_procs = state.processes.size();
   const std::size_t selected = total_procs > 0 ? std::min(state.selected_index, total_procs - 1) : 0;
@@ -168,7 +176,7 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
     });
 
     if (i == selected) {
-      row = row | bgcolor(Color::Blue) | color(Color::White) | bold;
+      row = row | bgcolor(Color::Blue) | color(Color::White) | bold | focus;
     }
     rows.push_back(row);
   }
@@ -201,7 +209,7 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
 
   proc_box_children.push_back(table_header);
   proc_box_children.push_back(separator());
-  proc_box_children.push_back(vbox(std::move(rows)) | flex);
+  proc_box_children.push_back(vbox(std::move(rows)) | yframe | flex);
 
   auto process_panel = vbox(std::move(proc_box_children)) | border | flex;
 

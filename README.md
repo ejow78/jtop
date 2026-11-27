@@ -4,7 +4,7 @@ A real-time terminal system and process monitor for Windows.
 
 ## Features
 
-- **Compute & Memory:** Live global CPU usage (`GetSystemTimes`), logical core count, physical RAM usage (`GlobalMemoryStatusEx`), and system uptime.
+- **Compute & Memory:** Live global CPU usage (`GetSystemTimes`), logical core count, physical RAM usage (`GlobalMemoryStatusEx`), GPU utilization & VRAM (`DXGI` + `PDH`), and system uptime.
 - **Disk & Network:**
   - Real-time physical disk read/write throughput via PDH (`\PhysicalDisk(_Total)`).
   - Fixed drive capacity meters (`C:\`, etc.).

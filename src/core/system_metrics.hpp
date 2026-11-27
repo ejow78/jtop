@@ -32,6 +32,13 @@ struct SystemSnapshot {
   std::uint64_t ram_used_bytes = 0;
   double ram_percent = 0.0;
 
+  bool gpu_available = false;
+  std::string gpu_name;
+  double gpu_percent = 0.0;
+  std::uint64_t vram_used_bytes = 0;
+  std::uint64_t vram_total_bytes = 0;
+  double vram_percent = 0.0;
+
   double disk_read_bytes_per_sec = 0.0;
   double disk_write_bytes_per_sec = 0.0;
   std::vector<DiskVolume> volumes;
@@ -58,6 +65,7 @@ class SystemMetricsCollector {
   double sample_cpu_percent();
   void sample_disk_io(double& read_bps, double& write_bps);
   void sample_network(double& rx_bps, double& tx_bps);
+  void sample_gpu(SystemSnapshot& snap);
 
   // CPU delta state
   std::uint64_t prev_idle_time_ = 0;
@@ -65,11 +73,17 @@ class SystemMetricsCollector {
   std::uint64_t prev_user_time_ = 0;
   bool has_prev_cpu_ = false;
 
-  // PDH handles for PhysicalDisk I/O (stored as void* to keep windows.h out of header)
+  // PDH handles for PhysicalDisk I/O and GPU Engine utilization
   void* pdh_query_ = nullptr;
   void* pdh_disk_read_ = nullptr;
   void* pdh_disk_write_ = nullptr;
+  void* pdh_gpu_util_ = nullptr;
   bool pdh_initialized_ = false;
+
+  // DXGI adapter for VRAM and GPU name
+  void* dxgi_adapter_ = nullptr;
+  std::string gpu_name_;
+  std::uint64_t gpu_dedicated_vram_ = 0;
 
   // Network delta state
   std::uint64_t prev_net_rx_ = 0;
