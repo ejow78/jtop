@@ -18,6 +18,7 @@ FetchContent_MakeAvailable(ftxui)
 add_executable(jtop
   src/main.cpp
   src/core/format.cpp
+  src/core/process_list.cpp
   src/core/system_metrics.cpp
   src/ui/dashboard.cpp
 )
