@@ -1,6 +1,6 @@
 # jtop
 
-A real-time terminal system and process monitor for Windows, written in **C++20** with **FTXUI** and the native **Win32 API**.
+A real-time terminal system and process monitor for Windows.
 
 ## Features
 
