@@ -17,13 +17,22 @@ FetchContent_MakeAvailable(ftxui)
 
 add_executable(jtop
   src/main.cpp
+  src/core/format.cpp
+  src/core/system_metrics.cpp
+  src/ui/dashboard.cpp
 )
+
+target_include_directories(jtop PRIVATE src)
 
 target_link_libraries(jtop PRIVATE
   ftxui::screen
   ftxui::dom
   ftxui::component
 )
+
+if (MSVC)
+  target_compile_options(jtop PRIVATE /W4 /utf-8)
+endif()
 
 if (WIN32)
   target_compile_definitions(jtop PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

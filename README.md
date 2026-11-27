@@ -1,14 +1,14 @@
 # jtop
 
-Monitor de procesos y recursos del sistema (CPU, RAM, Disco y Red) en terminal (TUI) para Windows, escrito en **C++20** con **FTXUI** y la **API nativa de Win32**.
+A real-time terminal system and process monitor (CPU, RAM, Disk, and Network) for Windows, written in **C++20** using **FTXUI** and the native **Win32 API**.
 
-## Requisitos
+## Requirements
 
 - Windows 10 / 11
 - CMake ≥ 3.20
-- MSVC (Visual Studio 2022 Build Tools) con soporte C++20
+- MSVC (Visual Studio 2022 Build Tools) with C++20 support
 
-## Compilación
+## Build & Run
 
 ```powershell
 cmake -B build
