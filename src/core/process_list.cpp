@@ -6,10 +6,19 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 
 namespace jtop::core {
 
 namespace {
+
+std::string to_lower_ascii(std::string_view s) {
+  std::string out(s);
+  for (char& ch : out) {
+    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  }
+  return out;
+}
 
 std::uint64_t filetime_to_u64(const FILETIME& ft) noexcept {
   ULARGE_INTEGER uli;
@@ -184,6 +193,46 @@ void sort_processes(std::vector<ProcessInfo>& processes, ProcessSortBy sort_by, 
     }
     return less;
   });
+}
+
+std::vector<ProcessInfo> filter_processes(const std::vector<ProcessInfo>& processes, const std::string& query) {
+  if (query.empty()) {
+    return processes;
+  }
+  const std::string needle = to_lower_ascii(query);
+  std::vector<ProcessInfo> out;
+  out.reserve(processes.size());
+  for (const auto& proc : processes) {
+    const std::string name_lower = to_lower_ascii(proc.name);
+    const std::string pid_str = std::to_string(proc.pid);
+    if (name_lower.find(needle) != std::string::npos || pid_str.find(needle) != std::string::npos) {
+      out.push_back(proc);
+    }
+  }
+  return out;
+}
+
+KillResult terminate_process(std::uint32_t pid, const std::string& name) {
+  HANDLE proc = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+  if (!proc) {
+    const DWORD err = GetLastError();
+    if (err == ERROR_ACCESS_DENIED) {
+      return {false, std::format("Access denied terminating {} (PID {}). Try running as Administrator.", name, pid)};
+    }
+    if (err == ERROR_INVALID_PARAMETER) {
+      return {false, std::format("Process {} (PID {}) no longer exists.", name, pid)};
+    }
+    return {false, std::format("Failed to open {} (PID {}): error {}", name, pid, err)};
+  }
+
+  const BOOL ok = TerminateProcess(proc, 1);
+  const DWORD err = ok ? 0 : GetLastError();
+  CloseHandle(proc);
+
+  if (!ok) {
+    return {false, std::format("Failed to terminate {} (PID {}): error {}", name, pid, err)};
+  }
+  return {true, std::format("Terminated {} (PID {}).", name, pid)};
 }
 
 }  // namespace jtop::core

@@ -25,6 +25,11 @@ struct ProcessInfo {
   double disk_io_bytes_per_sec = 0.0;
 };
 
+struct KillResult {
+  bool success = false;
+  std::string message;
+};
+
 /// Collects running Windows processes with per-PID CPU %, RAM, and Disk I/O deltas.
 class ProcessListCollector {
  public:
@@ -48,5 +53,11 @@ class ProcessListCollector {
 
 /// Sorts a process list in-place by the specified column and direction.
 void sort_processes(std::vector<ProcessInfo>& processes, ProcessSortBy sort_by, bool descending);
+
+/// Returns a filtered copy of processes matching query (case-insensitive name or PID substring).
+std::vector<ProcessInfo> filter_processes(const std::vector<ProcessInfo>& processes, const std::string& query);
+
+/// Attempts to terminate a process by PID, returning a user-friendly status message.
+KillResult terminate_process(std::uint32_t pid, const std::string& name);
 
 }  // namespace jtop::core

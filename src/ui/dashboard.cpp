@@ -68,7 +68,7 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
 
   auto header = hbox({
       text(" jtop ") | bold | color(Color::Cyan),
-      text("v0.2.0 ") | dim,
+      text("v0.3.0 ") | dim,
       status_badge,
       filler(),
       text(std::format("Cores: {}  ", snap.cpu_cores)),
@@ -132,8 +132,10 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
       text("THR") | bold | dim | size(WIDTH, EQUAL, 6),
   });
 
+  const bool show_filter_bar = state.filter_mode || !state.filter_query.empty();
   const int term_rows = Terminal::Size().dimy;
-  const int overhead_rows = 12 + static_cast<int>(snap.volumes.size());
+  const int overhead_rows = 12 + static_cast<int>(snap.volumes.size()) + (show_filter_bar ? 2 : 0) +
+                            (state.status_message.empty() ? 0 : 1);
   const std::size_t visible_rows = static_cast<std::size_t>(std::max(5, term_rows - overhead_rows));
 
   const std::size_t total_procs = state.processes.size();
@@ -172,37 +174,83 @@ ftxui::Element render_dashboard(const DashboardViewState& state) {
   }
 
   if (rows.empty()) {
-    rows.push_back(text("No processes found.") | dim | center);
+    rows.push_back(text(state.filter_query.empty() ? "No processes found." : "No matching processes.") | dim | center);
   }
 
-  auto process_panel = vbox({
-      hbox({
-          text(std::format(" Processes ({}) ", total_procs)) | bold | color(Color::Cyan),
-          filler(),
-          text(total_procs > 0 ? std::format(" {}/{} ", selected + 1, total_procs) : "") | dim,
-      }),
-      separator(),
-      table_header,
-      separator(),
-      vbox(std::move(rows)) | flex,
-  }) | border | flex;
+  Elements proc_box_children;
+  proc_box_children.push_back(hbox({
+      text(std::format(" Processes ({}) ", total_procs)) | bold | color(Color::Cyan),
+      filler(),
+      text(total_procs > 0 ? std::format(" {}/{} ", selected + 1, total_procs) : "") | dim,
+  }));
+  proc_box_children.push_back(separator());
+
+  if (show_filter_bar) {
+    auto cursor = state.filter_mode ? text("_") | blink | bold | color(Color::Cyan) : text("");
+    auto hint = state.filter_mode ? text("  [Enter] Apply  [Esc] Clear") | dim
+                                  : text("  [/] Edit  [Esc] Clear") | dim;
+    proc_box_children.push_back(hbox({
+        text(" Filter: ") | bold | color(Color::Yellow),
+        text(state.filter_query),
+        cursor,
+        filler(),
+        hint,
+    }));
+    proc_box_children.push_back(separator());
+  }
+
+  proc_box_children.push_back(table_header);
+  proc_box_children.push_back(separator());
+  proc_box_children.push_back(vbox(std::move(rows)) | flex);
+
+  auto process_panel = vbox(std::move(proc_box_children)) | border | flex;
 
   // Footer
   auto footer = hbox({
       text(" [↑/↓] ") | bold, text("Select  ") | dim,
+      text(" [/] ") | bold, text("Filter  ") | dim,
+      text(" [x/Del] ") | bold, text("Kill  ") | dim,
       text(" [c/m/d/p/n] ") | bold, text("Sort  ") | dim,
-      text(" [r] ") | bold, text("Reverse  ") | dim,
+      text(" [r] ") | bold, text("Rev  ") | dim,
       text(" [Space] ") | bold, text("Pause  ") | dim,
-      text(" [+/-] ") | bold, text("Interval  ") | dim,
+      text(" [+/-] ") | bold, text("Rate  ") | dim,
       text(" [q] ") | bold, text("Quit") | dim,
   });
 
-  return vbox({
+  Elements root_children = {
       header,
       hbox({cpu_ram_panel, io_net_panel}),
       process_panel,
-      footer,
-  });
+  };
+
+  if (!state.status_message.empty()) {
+    auto msg_color = state.status_is_error ? Color::Red : Color::Green;
+    root_children.push_back(text(" " + state.status_message) | bold | color(msg_color));
+  }
+  root_children.push_back(footer);
+
+  auto base = vbox(std::move(root_children));
+
+  if (!state.confirm_kill_open) {
+    return base;
+  }
+
+  auto modal = vbox({
+                   text(" Confirm Terminate ") | bold | color(Color::Red) | center,
+                   separator(),
+                   text(std::format(" Terminate \"{}\" (PID {})? ", state.kill_target_name, state.kill_target_pid)) |
+                       center,
+                   text(" Unsaved data in this process will be lost. ") | dim | center,
+                   separator(),
+                   hbox({
+                       text(" [y / Enter] Terminate ") | bold | bgcolor(Color::Red) | color(Color::White),
+                       text("   "),
+                       text(" [n / Esc] Cancel ") | bold | bgcolor(Color::GrayDark) | color(Color::White),
+                   }) | center,
+               }) |
+               border | clear_under | center;
+
+  return dbox({base, modal});
 }
 
 }  // namespace jtop::ui
